@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorFor, BACK, BLEED, CARD, CHIP, FOOTER, FRONT, ICON, NO_TONE, toneLut } from './postcard'
+import { anchorFor, CORNERS, iconPosition, BACK, BLEED, CARD, CHIP, FOOTER, FRONT, ICON, NO_TONE, toneLut } from './postcard'
 import { buildPdf } from './pdf'
 
 describe('postcard layout', () => {
@@ -13,7 +13,7 @@ describe('postcard layout', () => {
       expect(x >= 0 && y >= 0 && x + w <= CARD.w && y + h <= CARD.h).toBe(true)
     inside(BACK.x, BACK.y, BACK.w, BACK.h)
     inside(FRONT.x, FRONT.y, FRONT.w, FRONT.h)
-    inside(ICON.x, ICON.y, ICON.size, ICON.size)
+    for (const c of CORNERS) inside(iconPosition(c).x, iconPosition(c).y, ICON.size, ICON.size)
     inside(FOOTER.yearX, FOOTER.y, 1, FOOTER.height)
     expect(FRONT.x > BACK.x && FRONT.y + FRONT.h < BACK.y + BACK.h - CHIP.inset - CHIP.lineHeight).toBe(true)
     expect(FOOTER.y).toBeGreaterThan(BACK.y + BACK.h)
@@ -24,6 +24,15 @@ describe('postcard layout', () => {
     expect(anchorFor('center', 100, 400)).toBe(300)
     expect(anchorFor('right', 100, 400)).toBe(500)
   })
+})
+
+it('matches Figma for the top-right icon and mirrors it for the others', () => {
+  expect(iconPosition('top-right').x).toBeCloseTo(1001.7, 0)
+  expect(iconPosition('top-right').y).toBeCloseTo(184.2, 0)
+  const tl = iconPosition('top-left')
+  const br = iconPosition('bottom-right')
+  expect(tl.x + ICON.size / 2 - FRONT.x).toBeCloseTo(FRONT.x + FRONT.w - (iconPosition('top-right').x + ICON.size / 2))
+  expect(br.y + ICON.size / 2 - (FRONT.y + FRONT.h)).toBeCloseTo(FRONT.y - (tl.y + ICON.size / 2))
 })
 
 describe('toneLut', () => {

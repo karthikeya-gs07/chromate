@@ -12,6 +12,7 @@ import {
   FOOTER,
   FRONT,
   ICON,
+  iconPosition,
   lumaOf,
   mediumFont,
   PAPER,
@@ -106,7 +107,8 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
 
   if (card.back) await drawPhoto(ctx, card.back, BACK, toneLut(card.tone))
   if (card.front) await drawPhoto(ctx, card.front, FRONT)
-  ctx.drawImage(icon, ICON.x, ICON.y, ICON.size, ICON.size)
+  const iconAt = iconPosition(card.iconCorner)
+  ctx.drawImage(icon, iconAt.x, iconAt.y, ICON.size, ICON.size)
 
   ctx.fillStyle = '#FFFFFF'
   // Location chip

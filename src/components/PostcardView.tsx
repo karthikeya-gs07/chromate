@@ -11,6 +11,7 @@ import {
   FOOTER,
   FRONT,
   ICON,
+  iconPosition,
   PAPER,
   TITLE_LINE_HEIGHT,
   titleBox,
@@ -149,7 +150,7 @@ export default function PostcardView({
             src={iconSrc}
             alt=""
             className="pointer-events-none absolute"
-            style={{ left: ICON.x, top: ICON.y, width: ICON.size, height: ICON.size }}
+            style={{ left: iconPosition(card.iconCorner).x, top: iconPosition(card.iconCorner).y, width: ICON.size, height: ICON.size }}
           />
 
           {/* Location chip */}

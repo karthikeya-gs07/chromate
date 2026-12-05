@@ -20,8 +20,22 @@ export const BLEED = (BLEED_MM / 25.4) * PX_PER_IN
 export const BACK: Rect = { x: 29.3, y: 31, w: 1188.5, h: 1536 }
 export const FRONT: Rect = { x: 193.4, y: 239.3, w: 866.1, h: 1119.4 }
 
-// Iconoir icon, top right of the colour photo. Iconoir icons are 24×24, shown 4.5× (stroke 1.5 → 6.75).
-export const ICON = { x: 1001.7, y: 184.2, size: 108.13 }
+// Iconoir icon, centred on a corner of the colour photo (Figma: top right). Iconoir icons are
+// 24×24, shown 4.5× (stroke 1.5 → 6.75).
+export const ICON = { size: 108.13 }
+export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+export const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+
+// Icon's top-left in card px. Figma's top-right placement is mirrored for the other corners.
+export function iconPosition(corner: Corner) {
+  const dx = 3.7 // Figma: icon centre sits this far inside the photo's right edge…
+  const dy = 1 // …and this far above its top edge.
+  const right = corner.endsWith('right')
+  const top = corner.startsWith('top')
+  const cx = right ? FRONT.x + FRONT.w - dx : FRONT.x + dx
+  const cy = top ? FRONT.y - dy : FRONT.y + FRONT.h + dy
+  return { x: cx - ICON.size / 2, y: cy - ICON.size / 2 }
+}
 
 // Location chip: pin + white text, inside the bottom-left or bottom-right corner of the background.
 export const CHIP = { inset: 32, icon: 26.03, gap: 18.02, fontSize: 30.04, lineHeight: 27 }
@@ -54,6 +68,7 @@ export type Postcard = {
   // x is the anchor for the alignment (left edge / centre / right edge); y is the top.
   title: { text: string; size: number; align: TextAlign; x: number; y: number }
   place: { text: string; side: 'left' | 'right' }
+  iconCorner: Corner
   year: string
   location: string
 }
@@ -64,6 +79,7 @@ export const emptyPostcard = (): Postcard => ({
   tone: NO_TONE,
   title: { text: '', size: TITLE_SIZE.initial, align: 'left', x: 124.6, y: 1262.6 },
   place: { text: '', side: 'right' },
+  iconCorner: 'top-right',
   year: '',
   location: '',
 })

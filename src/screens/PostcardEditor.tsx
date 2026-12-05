@@ -15,6 +15,7 @@ import {
   anchorFor,
   CARD,
   clampTitle,
+  CORNERS,
   emptyPostcard,
   mediumFont,
   NO_TONE,
@@ -92,7 +93,8 @@ export default function PostcardEditor({ onBack }: Props) {
   const [iconInput, setIconInput] = useState('')
   const [iconBusy, setIconBusy] = useState(false)
   const [, setFontsReady] = useState(0)
-  const typing = active !== null || panel === 'icon'
+  const [iconFocus, setIconFocus] = useState(false)
+  const typing = active !== null || (panel === 'icon' && iconFocus)
   const viewport = useVisualViewport(typing)
 
   const unsaved = dirty && (card.back !== null || card.front !== null)
@@ -299,10 +301,29 @@ export default function PostcardEditor({ onBack }: Props) {
   } else if (panel === 'icon') {
     controls = (
       <>
+        {!iconFocus && (
+          <div className="flex items-center gap-2">
+            <div role="radiogroup" aria-label="Icon corner" className="grid flex-1 grid-cols-2 gap-1.5">
+              {CORNERS.map((corner) => (
+                <button
+                  key={corner}
+                  type="button"
+                  role="radio"
+                  aria-checked={card.iconCorner === corner}
+                  onClick={() => update({ iconCorner: corner })}
+                  className={`${pill} ${card.iconCorner === corner ? 'bg-cream/15' : 'opacity-60'}`}
+                >
+                  {corner[0].toUpperCase() + corner.slice(1).replace('-', ' ')}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <input
-            autoFocus
             value={iconInput}
+            onFocus={() => setIconFocus(true)}
+            onBlur={() => setIconFocus(false)}
             placeholder="Iconoir SVG link or code"
             aria-label="Icon SVG link"
             inputMode="url"
