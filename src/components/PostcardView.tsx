@@ -3,6 +3,7 @@ import PhotoBox from './PhotoBox'
 import ToneCanvas from './ToneCanvas'
 import type { Crop } from '../lib/formats'
 import { resolveCrop } from '../lib/crop'
+import { textWidth } from '../lib/text'
 import {
   BACK,
   CARD,
@@ -11,6 +12,7 @@ import {
   FOOTER,
   FRONT,
   ICON,
+  mediumFont,
   iconPosition,
   PAPER,
   TITLE_LINE_HEIGHT,
@@ -95,7 +97,10 @@ export default function PostcardView({
       <PhotoBox
         box={box}
         photo={image ?? noImage}
-        crop={image ? resolveCrop(image, box) : { zoom: 1, ox: 0, oy: 0 }}
+        crop={image ? resolveCrop(image, box, true) : { zoom: 1, ox: 0, oy: 0 }}
+        free
+        // Gaps show what the PDF shows: paper behind the background, the background behind the photo.
+        fill={image ? (isBack ? PAPER : 'transparent') : undefined}
         label={label}
         movable={!locked && image !== null}
         onCropChange={isBack ? onBackCrop : onFrontCrop}
@@ -136,6 +141,7 @@ export default function PostcardView({
 
   const chipTop = BACK.y + BACK.h - CHIP.inset - CHIP.lineHeight
   const placeText = card.place.text.trim()
+  const chipHitW = CHIP.icon + CHIP.gap + textWidth(placeText || 'Place', mediumFont(CHIP.fontSize)) + CHIP.inset * 2
 
   return (
     <div ref={wrapRef} className="relative w-full overflow-hidden" style={{ aspectRatio: `${CARD.w} / ${CARD.h}` }}>
@@ -175,10 +181,11 @@ export default function PostcardView({
           </div>
           {card.back &&
             hit('place', {
-              top: chipTop - 50,
-              height: CHIP.lineHeight + 50 + CHIP.inset,
-              width: 520,
-              ...(card.place.side === 'left' ? { left: BACK.x } : { left: BACK.x + BACK.w - 520 }),
+              // Just around the chip, so the rest of the photo can still be dragged.
+              top: chipTop - 30,
+              height: CHIP.lineHeight + 30 + CHIP.inset,
+              width: chipHitW,
+              ...(card.place.side === 'left' ? { left: BACK.x } : { left: BACK.x + BACK.w - chipHitW }),
             })}
 
           {/* Year and city */}

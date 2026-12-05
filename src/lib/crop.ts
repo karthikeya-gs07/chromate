@@ -9,11 +9,19 @@ export function coverScale(photo: Pick<Photo, 'width' | 'height'>, box: Rect) {
 }
 
 // Keeps zoom in range and the box fully covered (no empty edges).
-export function clampCrop(photo: Pick<Photo, 'width' | 'height'>, box: Rect, crop: Crop, maxZoom = MAX_ZOOM): Crop {
+// free: the photo may move off the edges (leaving a gap), as long as 10% of the box still shows it.
+export function clampCrop(photo: Pick<Photo, 'width' | 'height'>, box: Rect, crop: Crop, maxZoom = MAX_ZOOM, free = false): Crop {
   const zoom = Math.min(Math.max(crop.zoom, 1), maxZoom)
   const s = coverScale(photo, box) * zoom
   const w = photo.width * s
   const h = photo.height * s
+  if (free) {
+    return {
+      zoom,
+      ox: Math.min(box.w * 0.9, Math.max(box.w * 0.1 - w, crop.ox)),
+      oy: Math.min(box.h * 0.9, Math.max(box.h * 0.1 - h, crop.oy)),
+    }
+  }
   return {
     zoom,
     ox: Math.min(0, Math.max(box.w - w, crop.ox)),
@@ -21,8 +29,8 @@ export function clampCrop(photo: Pick<Photo, 'width' | 'height'>, box: Rect, cro
   }
 }
 
-export function resolveCrop(photo: Pick<Photo, 'width' | 'height' | 'crop'>, box: Rect): Crop {
-  if (photo.crop) return clampCrop(photo, box, photo.crop)
+export function resolveCrop(photo: Pick<Photo, 'width' | 'height' | 'crop'>, box: Rect, free = false): Crop {
+  if (photo.crop) return clampCrop(photo, box, photo.crop, MAX_ZOOM, free)
   const s = coverScale(photo, box)
   return { zoom: 1, ox: (box.w - photo.width * s) / 2, oy: (box.h - photo.height * s) / 2 }
 }
@@ -36,10 +44,11 @@ export function zoomAround(
   px: number,
   py: number,
   maxZoom = MAX_ZOOM,
+  free = false,
 ): Crop {
   const zoom = Math.min(Math.max(crop.zoom * factor, 1), maxZoom)
   const k = zoom / crop.zoom
-  return clampCrop(photo, box, { zoom, ox: px - (px - crop.ox) * k, oy: py - (py - crop.oy) * k }, maxZoom)
+  return clampCrop(photo, box, { zoom, ox: px - (px - crop.ox) * k, oy: py - (py - crop.oy) * k }, maxZoom, free)
 }
 
 // ---- Close-up box: the same photo, following the main box, `detail.zoom`× closer ----

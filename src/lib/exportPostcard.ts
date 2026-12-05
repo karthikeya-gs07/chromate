@@ -58,7 +58,7 @@ function trackedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: 
 
 async function drawPhoto(ctx: CanvasRenderingContext2D, image: CardImage, box: Rect, tone?: { tone: Postcard['tone']; colour: boolean }) {
   const bitmap = await createImageBitmap(image.file)
-  const crop = resolveCrop(image, box)
+  const crop = resolveCrop(image, box, true)
   const s = coverScale(image, box) * crop.zoom
   try {
     if (!tone) {

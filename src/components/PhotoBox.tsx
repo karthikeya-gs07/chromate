@@ -18,10 +18,14 @@ type Props = {
   empty?: ReactNode
   // Draws the image some other way (e.g. a black-and-white canvas), given the positioning style.
   renderImage?: (style: CSSProperties) => ReactNode
+  // Photo may be dragged past the box edges (see clampCrop).
+  free?: boolean
+  // Box colour behind the photo (shows in gaps). Default: the empty-slot gray.
+  fill?: string
 }
 
 // One gray box of a template, in template pixels: shows the photo and handles drag, pinch and double-tap.
-export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = MAX_ZOOM, onCropChange, onReset, empty, renderImage }: Props) {
+export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = MAX_ZOOM, onCropChange, onReset, empty, renderImage, free = false, fill = '#9e9e9e' }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   // Tap tracking for double-tap reset: where the current touch started, and the last tap.
   const tapStart = useRef<{ x: number; y: number; multi: boolean } | null>(null)
@@ -67,14 +71,14 @@ export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = M
 
     if (pts.size === 1) {
       const c = cropRef.current
-      update(clampCrop(photo, box, { ...c, ox: c.ox + (e.clientX - prev.x) / k, oy: c.oy + (e.clientY - prev.y) / k }, maxZoom))
+      update(clampCrop(photo, box, { ...c, ox: c.ox + (e.clientX - prev.x) / k, oy: c.oy + (e.clientY - prev.y) / k }, maxZoom, free))
     } else if (pts.size === 2) {
       const other = [...pts.entries()].find(([id]) => id !== e.pointerId)![1]
       const before = Math.hypot(prev.x - other.x, prev.y - other.y)
       const after = Math.hypot(e.clientX - other.x, e.clientY - other.y)
       const mx = ((e.clientX + other.x) / 2 - rect.left) / k
       const my = ((e.clientY + other.y) / 2 - rect.top) / k
-      if (before > 0) update(zoomAround(photo, box, cropRef.current, after / before, mx, my, maxZoom))
+      if (before > 0) update(zoomAround(photo, box, cropRef.current, after / before, mx, my, maxZoom, free))
     }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
   }
@@ -98,8 +102,8 @@ export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = M
 
   return (
     <div
-      className="absolute overflow-hidden bg-[#9e9e9e]"
-      style={{ left: box.x, top: box.y, width: box.w, height: box.h, touchAction: movable ? 'none' : 'auto' }}
+      className="absolute overflow-hidden"
+      style={{ background: fill, left: box.x, top: box.y, width: box.w, height: box.h, touchAction: movable ? 'none' : 'auto' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

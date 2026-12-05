@@ -3,6 +3,7 @@ import PlusGrid from '../components/PlusGrid'
 import GlassButton from '../components/GlassButton'
 import PostcardView, { type PostcardField } from '../components/PostcardView'
 import useApp from '../hooks/useApp'
+import { AdjustIcon, AlignIcon, BackgroundIcon, CornerIcon, PhotoIcon, StickerIcon } from '../components/icons'
 import useLeaveWarning from '../hooks/useLeaveWarning'
 import useVisualViewport from '../hooks/useVisualViewport'
 import backIcon from '../assets/back.svg'
@@ -44,7 +45,10 @@ const TONES: { key: keyof Tone; label: string }[] = [
   { key: 'highlights', label: 'Highlights' },
 ]
 
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+type Option<T> = { value: T; label: string; icon?: ReactNode }
+
+// Pill switch. Options with an icon show just the icon (label becomes the accessible name).
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Option<T>[]; onChange: (v: T) => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex rounded-full border border-card-border bg-card-fill p-1">
       {options.map((o) => (
@@ -53,14 +57,31 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          aria-label={o.icon ? o.label : undefined}
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => onChange(o.value)}
-          className={`h-9 flex-1 cursor-pointer rounded-full px-3 text-sm text-cream transition-colors ${value === o.value ? 'bg-cream/15' : 'opacity-50'}`}
+          className={`flex h-9 flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-sm text-cream transition-colors ${value === o.value ? 'bg-cream/15' : 'opacity-50'}`}
         >
-          {o.label}
+          {o.icon ?? o.label}
         </button>
       ))}
     </div>
+  )
+}
+
+// Toolbar button: icon over a short label.
+function Tool({ label, aria, icon, onClick, disabled }: { label: string; aria: string; icon: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={aria}
+      onClick={onClick}
+      disabled={disabled}
+      className="flex h-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-card-border bg-card-fill text-[11px] text-cream transition-transform min-[360px]:text-xs active:scale-95 disabled:cursor-default disabled:opacity-40"
+    >
+      {icon}
+      {label}
+    </button>
   )
 }
 
@@ -227,9 +248,9 @@ export default function PostcardEditor({ onBack }: Props) {
           label="Title alignment"
           value={card.title.align}
           options={[
-            { value: 'left', label: 'Left' },
-            { value: 'center', label: 'Centre' },
-            { value: 'right', label: 'Right' },
+            { value: 'left', label: 'Align left', icon: <AlignIcon align="left" /> },
+            { value: 'center', label: 'Align centre', icon: <AlignIcon align="center" /> },
+            { value: 'right', label: 'Align right', icon: <AlignIcon align="right" /> },
           ]}
           onChange={setAlign}
         />
@@ -285,7 +306,7 @@ export default function PostcardEditor({ onBack }: Props) {
     controls = (
       <>
         <div className="flex items-center justify-between">
-          <span className="text-base text-cream">Background</span>
+          <span className="text-base text-cream">Adjust background</span>
           <div className="flex gap-2">
             <button type="button" onClick={() => update({ tone: NO_TONE })} className={pill}>
               Reset
@@ -311,22 +332,12 @@ export default function PostcardEditor({ onBack }: Props) {
     controls = (
       <>
         {!iconFocus && (
-          <div className="flex items-center gap-2">
-            <div role="radiogroup" aria-label="Icon corner" className="grid flex-1 grid-cols-2 gap-1.5">
-              {CORNERS.map((corner) => (
-                <button
-                  key={corner}
-                  type="button"
-                  role="radio"
-                  aria-checked={card.iconCorner === corner}
-                  onClick={() => update({ iconCorner: corner })}
-                  className={`${pill} ${card.iconCorner === corner ? 'bg-cream/15' : 'opacity-60'}`}
-                >
-                  {corner[0].toUpperCase() + corner.slice(1).replace('-', ' ')}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Segmented
+            label="Icon corner"
+            value={card.iconCorner}
+            options={CORNERS.map((corner) => ({ value: corner, label: `Icon ${corner.replace('-', ' ')}`, icon: <CornerIcon corner={corner} /> }))}
+            onChange={(iconCorner) => update({ iconCorner })}
+          />
         )}
         <div className="flex items-center gap-2">
           <input
@@ -367,19 +378,11 @@ export default function PostcardEditor({ onBack }: Props) {
   } else {
     controls = (
       <>
-        <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-1.5">
-          <button type="button" onClick={() => pick('back')} className={`${pill} text-[13px]!`}>
-            Background
-          </button>
-          <button type="button" onClick={() => pick('front')} className={pill}>
-            Photo
-          </button>
-          <button type="button" onClick={() => setPanel('adjust')} disabled={!card.back} className={pill}>
-            Adjust
-          </button>
-          <button type="button" onClick={() => setPanel('icon')} className={pill}>
-            Icon
-          </button>
+        <div className="grid grid-cols-4 gap-1.5">
+          <Tool label="Background" aria="Change background photo" icon={<BackgroundIcon />} onClick={() => pick('back')} />
+          <Tool label="Photo" aria="Change photo" icon={<PhotoIcon />} onClick={() => pick('front')} />
+          <Tool label="Adjust BG" aria="Adjust background" icon={<AdjustIcon />} onClick={() => setPanel('adjust')} disabled={!card.back} />
+          <Tool label="Icon" aria="Icon" icon={<StickerIcon />} onClick={() => setPanel('icon')} />
         </div>
         <GlassButton onClick={download} disabled={!card.back || !card.front || busy} className="flex h-16 items-center justify-center gap-2">
           <img src={downloadIcon} alt="" width={27} height={24} />

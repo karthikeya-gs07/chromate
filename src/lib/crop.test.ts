@@ -94,3 +94,13 @@ describe('crop', () => {
     })
   })
 })
+
+describe('clampCrop free', () => {
+  const photo = { width: 100, height: 100 }
+  const box = { x: 0, y: 0, w: 100, h: 100 }
+  it('lets the photo move off the edges, but keeps 10% in view', () => {
+    expect(clampCrop(photo, box, { zoom: 1, ox: 40, oy: -30 }, 5, true)).toEqual({ zoom: 1, ox: 40, oy: -30 })
+    expect(clampCrop(photo, box, { zoom: 1, ox: 500, oy: -500 }, 5, true)).toEqual({ zoom: 1, ox: 90, oy: -90 })
+    expect(clampCrop(photo, box, { zoom: 1, ox: 40, oy: 0 })).toEqual({ zoom: 1, ox: 0, oy: 0 })
+  })
+})
