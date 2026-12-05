@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorFor, CORNERS, iconPosition, BACK, BLEED, CARD, CHIP, FOOTER, FRONT, ICON, NO_TONE, toneLut } from './postcard'
+import { anchorFor, applyTone, CORNERS, iconPosition, BACK, BLEED, CARD, CHIP, FOOTER, FRONT, ICON, NO_TONE, toneLut } from './postcard'
 import { buildPdf } from './pdf'
 
 describe('postcard layout', () => {
@@ -69,5 +69,29 @@ describe('buildPdf', () => {
     // Each xref entry points at its "N 0 obj".
     const entries = text.slice(startxref).split('\n').slice(3, 8)
     entries.forEach((e, i) => expect(text.slice(Number(e.slice(0, 10))).startsWith(`${i + 1} 0 obj`)).toBe(true))
+  })
+})
+
+describe('applyTone', () => {
+  const px = () => new Uint8ClampedArray([200, 100, 50, 255, 10, 20, 30, 255])
+
+  it('keeps colour untouched with the sliders at 0', () => {
+    const p = px()
+    applyTone(p, NO_TONE, true)
+    expect([...p]).toEqual([...px()])
+  })
+
+  it('keeps the hue when brightening in colour', () => {
+    const p = px()
+    applyTone(p, { ...NO_TONE, exposure: 30 }, true)
+    expect(p[0]).toBeGreaterThan(200)
+    expect(p[0] / p[1]).toBeCloseTo(2, 1)
+  })
+
+  it('makes grey pixels in black and white', () => {
+    const p = px()
+    applyTone(p, NO_TONE, false)
+    expect(p[0]).toBe(p[1])
+    expect(p[1]).toBe(p[2])
   })
 })

@@ -3,7 +3,7 @@ import { coverScale, resolveCrop } from './crop'
 import { buildPdf } from './pdf'
 import { shareOrDownload } from './exportImages'
 import {
-  applyGray,
+  applyTone,
   BACK,
   BLEED_MM,
   CARD,
@@ -13,14 +13,12 @@ import {
   FRONT,
   ICON,
   iconPosition,
-  lumaOf,
   mediumFont,
   PAPER,
   TITLE_LINE_HEIGHT,
   titleBox,
   titleFont,
   titleLines,
-  toneLut,
   TRIM_IN,
   type CardImage,
   type Postcard,
@@ -58,12 +56,12 @@ function trackedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: 
   })
 }
 
-async function drawPhoto(ctx: CanvasRenderingContext2D, image: CardImage, box: Rect, gray?: Uint8ClampedArray) {
+async function drawPhoto(ctx: CanvasRenderingContext2D, image: CardImage, box: Rect, tone?: { tone: Postcard['tone']; colour: boolean }) {
   const bitmap = await createImageBitmap(image.file)
   const crop = resolveCrop(image, box)
   const s = coverScale(image, box) * crop.zoom
   try {
-    if (!gray) {
+    if (!tone) {
       ctx.save()
       ctx.beginPath()
       ctx.rect(box.x, box.y, box.w, box.h)
@@ -72,7 +70,7 @@ async function drawPhoto(ctx: CanvasRenderingContext2D, image: CardImage, box: R
       ctx.restore()
       return
     }
-    // Black and white: render the box at output size, then map each pixel through the tone curve.
+    // Background: render the box at output size, then map each pixel through the tone curve.
     const off = document.createElement('canvas')
     off.width = Math.ceil(box.w * K)
     off.height = Math.ceil(box.h * K)
@@ -81,7 +79,7 @@ async function drawPhoto(ctx: CanvasRenderingContext2D, image: CardImage, box: R
     o.scale(off.width / box.w, off.height / box.h)
     o.drawImage(bitmap, crop.ox, crop.oy, image.width * s, image.height * s)
     const data = o.getImageData(0, 0, off.width, off.height)
-    applyGray(lumaOf(data.data), gray, data.data)
+    applyTone(data.data, tone.tone, tone.colour)
     o.putImageData(data, 0, 0)
     ctx.drawImage(off, box.x, box.y, box.w, box.h)
   } finally {
@@ -105,7 +103,7 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
   ctx.translate(bleedPx, bleedPx)
   ctx.scale(K, K)
 
-  if (card.back) await drawPhoto(ctx, card.back, BACK, toneLut(card.tone))
+  if (card.back) await drawPhoto(ctx, card.back, BACK, { tone: card.tone, colour: card.backColour })
   if (card.front) await drawPhoto(ctx, card.front, FRONT)
   const iconAt = iconPosition(card.iconCorner)
   ctx.drawImage(icon, iconAt.x, iconAt.y, ICON.size, ICON.size)

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import PhotoBox from './PhotoBox'
-import GrayCanvas from './GrayCanvas'
+import ToneCanvas from './ToneCanvas'
 import type { Crop } from '../lib/formats'
 import { resolveCrop } from '../lib/crop'
 import {
@@ -100,7 +100,7 @@ export default function PostcardView({
         movable={!locked && image !== null}
         onCropChange={isBack ? onBackCrop : onFrontCrop}
         onReset={() => (isBack ? onBackCrop(null) : onFrontCrop(null))}
-        renderImage={isBack && image ? (style) => <GrayCanvas url={image.url} tone={card.tone} label={label} style={style} /> : undefined}
+        renderImage={isBack && image ? (style) => <ToneCanvas url={image.url} tone={card.tone} colour={card.backColour} label={label} style={style} /> : undefined}
         empty={
           <button
             type="button"
@@ -113,7 +113,7 @@ export default function PostcardView({
                 <circle cx="53" cy="53" r="44.1667" stroke="currentColor" strokeWidth="2" />
               </svg>
             )}
-            <span className="text-[48px] leading-none">{isBack ? 'Tap to add the background (turns B&W)' : 'Tap to add a photo'}</span>
+            <span className="text-[48px] leading-none">{isBack ? 'Tap to add the background' : 'Tap to add a photo'}</span>
           </button>
         }
       />

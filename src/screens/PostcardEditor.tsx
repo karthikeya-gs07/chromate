@@ -293,6 +293,15 @@ export default function PostcardEditor({ onBack }: Props) {
             {done}
           </div>
         </div>
+        <Segmented
+          label="Background colour"
+          value={card.backColour ? 'colour' : 'bw'}
+          options={[
+            { value: 'bw', label: 'Black & white' },
+            { value: 'colour', label: 'Colour' },
+          ]}
+          onChange={(v) => update({ backColour: v === 'colour' })}
+        />
         {TONES.map(({ key, label }) => (
           <Slider key={key} label={label} value={card.tone[key]} min={-100} max={100} onChange={(v) => update((c) => ({ tone: { ...c.tone, [key]: v } }))} />
         ))}
@@ -358,9 +367,9 @@ export default function PostcardEditor({ onBack }: Props) {
   } else {
     controls = (
       <>
-        <div className="grid grid-cols-4 gap-1.5">
-          <button type="button" onClick={() => pick('back')} aria-label="Background photo (black and white)" className={pill}>
-            B&amp;W
+        <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-1.5">
+          <button type="button" onClick={() => pick('back')} className={`${pill} text-[13px]!`}>
+            Background
           </button>
           <button type="button" onClick={() => pick('front')} className={pill}>
             Photo

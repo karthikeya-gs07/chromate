@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { applyGray, lumaOf, toneLut, type Tone } from '../lib/postcard'
+import { applyTone, lumaOf, type Tone } from '../lib/postcard'
 
-// Preview of a photo in black and white with the tone sliders applied.
+// Preview of the background photo, black and white or colour, with the tone sliders applied.
 // Works on a downscaled copy (long side ≤ 1600 px) so slider moves stay smooth.
 const PREVIEW_MAX = 1600
 
-type Props = { url: string; tone: Tone; label: string; style: CSSProperties }
+type Props = { url: string; tone: Tone; colour: boolean; label: string; style: CSSProperties }
 
-export default function GrayCanvas({ url, tone, label, style }: Props) {
+export default function ToneCanvas({ url, tone, colour, label, style }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [source, setSource] = useState<{ url: string; luma: Uint8Array; data: ImageData } | null>(null)
+  const [source, setSource] = useState<{ url: string; luma: Uint8Array; pixels: Uint8ClampedArray; width: number; height: number } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -27,8 +27,8 @@ export default function GrayCanvas({ url, tone, label, style }: Props) {
         c.height = h
         const ctx = c.getContext('2d', { willReadFrequently: true })!
         ctx.drawImage(img, 0, 0, w, h)
-        const data = ctx.getImageData(0, 0, w, h)
-        setSource({ url, luma: lumaOf(data.data), data })
+        const { data } = ctx.getImageData(0, 0, w, h)
+        setSource({ url, luma: lumaOf(data), pixels: data, width: w, height: h })
       })
       .catch(() => {})
     return () => {
@@ -39,12 +39,14 @@ export default function GrayCanvas({ url, tone, label, style }: Props) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !source) return
-    const { data, luma } = source
-    if (canvas.width !== data.width) canvas.width = data.width
-    if (canvas.height !== data.height) canvas.height = data.height
-    applyGray(luma, toneLut(tone), data.data)
-    canvas.getContext('2d')!.putImageData(data, 0, 0)
-  }, [source, tone])
+    const { width, height, pixels, luma } = source
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    // Work on a copy: the original pixels are needed for the next slider move.
+    const out = new ImageData(new Uint8ClampedArray(pixels), width, height)
+    applyTone(out.data, tone, colour, luma)
+    canvas.getContext('2d')!.putImageData(out, 0, 0)
+  }, [source, tone, colour])
 
   return (
     <canvas

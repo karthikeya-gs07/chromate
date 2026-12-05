@@ -65,6 +65,8 @@ export type Postcard = {
   back: CardImage | null
   front: CardImage | null
   tone: Tone
+  // Background in colour instead of black and white (sliders apply either way).
+  backColour: boolean
   // x is the anchor for the alignment (left edge / centre / right edge); y is the top.
   title: { text: string; size: number; align: TextAlign; x: number; y: number }
   place: { text: string; side: 'left' | 'right' }
@@ -77,6 +79,7 @@ export const emptyPostcard = (): Postcard => ({
   back: null,
   front: null,
   tone: NO_TONE,
+  backColour: false,
   title: { text: '', size: TITLE_SIZE.initial, align: 'left', x: 124.6, y: 1262.6 },
   place: { text: '', side: 'right' },
   iconCorner: 'top-right',
@@ -111,7 +114,7 @@ export function clampTitle(title: Postcard['title'], w: number, h: number): Post
   return { ...title, x: anchorFor(title.align, left, w), y: top }
 }
 
-// ---- Black and white with exposure / shadows / highlights ----
+// ---- Background: black and white (or colour) with exposure / shadows / highlights ----
 
 // Grey value lookup (0–255 luma → 0–255 output). Sliders run −100…100.
 export function toneLut({ exposure, shadows, highlights }: Tone): Uint8ClampedArray {
@@ -148,4 +151,24 @@ export function applyGray(luma: Uint8Array, lut: Uint8ClampedArray, rgba: Uint8C
     rgba[i + 2] = v
     rgba[i + 3] = 255
   }
+}
+
+// Colour version: scales each pixel's RGB by the tone change of its luma, so hues stay put.
+// `src` is the original pixels; writes into `out` (may not be `src`).
+export function applyColour(luma: Uint8Array, lut: Uint8ClampedArray, src: Uint8ClampedArray, out: Uint8ClampedArray) {
+  for (let i = 0, p = 0; p < luma.length; i += 4, p++) {
+    const l = luma[p]
+    const k = l === 0 ? 1 : lut[l] / l
+    out[i] = src[i] * k
+    out[i + 1] = src[i + 1] * k
+    out[i + 2] = src[i + 2] * k
+    out[i + 3] = 255
+  }
+}
+
+// Background pixels through the tone curve, in black and white or colour (in place).
+export function applyTone(rgba: Uint8ClampedArray, tone: Tone, colour: boolean, luma = lumaOf(rgba)) {
+  const lut = toneLut(tone)
+  if (colour) applyColour(luma, lut, rgba, rgba)
+  else applyGray(luma, lut, rgba)
 }
