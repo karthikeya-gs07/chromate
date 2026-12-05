@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import AppProvider from './AppProvider'
 import useApp from '../hooks/useApp'
 import BufferPanel from './BufferPanel'
 import Landing from '../screens/Landing'
 import Templates from '../screens/Templates'
 import SingleEditor from '../screens/SingleEditor'
+
+const PostcardEditor = lazy(() => import('../screens/PostcardEditor'))
 import type { Format, Photo } from '../lib/formats'
 import { emptyPhoto, newId } from '../lib/photos'
 import type { CatalogTemplate } from '../lib/templates'
@@ -12,6 +14,7 @@ import type { CatalogTemplate } from '../lib/templates'
 type Screen =
   | { name: 'landing' }
   | { name: 'templates' }
+  | { name: 'postcard' }
   // `key` remounts the editor when a different story is opened.
   | { name: 'single'; key: string; photo: Photo; bufferItemId: string | null }
 
@@ -52,10 +55,17 @@ function Screens() {
   let content
   switch (screen.name) {
     case 'landing':
-      content = <Landing onSelectFormat={selectFormat} />
+      content = <Landing onSelectFormat={selectFormat} onSelectPostcard={() => go({ name: 'postcard' })} />
       break
     case 'templates':
       content = <Templates onBack={() => go({ name: 'landing' })} onSelect={selectTemplate} />
+      break
+    case 'postcard':
+      content = (
+        <Suspense fallback={<main className="h-dvh bg-black" />}>
+          <PostcardEditor onBack={() => go({ name: 'landing' })} />
+        </Suspense>
+      )
       break
     case 'single':
       content = (

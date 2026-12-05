@@ -21,7 +21,7 @@ export function clampCrop(photo: Pick<Photo, 'width' | 'height'>, box: Rect, cro
   }
 }
 
-export function resolveCrop(photo: Photo, box: Rect): Crop {
+export function resolveCrop(photo: Pick<Photo, 'width' | 'height' | 'crop'>, box: Rect): Crop {
   if (photo.crop) return clampCrop(photo, box, photo.crop)
   const s = coverScale(photo, box)
   return { zoom: 1, ox: (box.w - photo.width * s) / 2, oy: (box.h - photo.height * s) / 2 }
@@ -29,7 +29,7 @@ export function resolveCrop(photo: Photo, box: Rect): Crop {
 
 // Zoom around a point (px, py) given in box coordinates.
 export function zoomAround(
-  photo: Photo,
+  photo: Pick<Photo, 'width' | 'height'>,
   box: Rect,
   crop: Crop,
   factor: number,

@@ -29,3 +29,18 @@ export default function FormatCard({ label, size, previewHeight, onSelect }: Pro
     </GlassButton>
   )
 }
+
+// Full-width slab above Story/Post: print postcards (4×6 in).
+export function PostcardCard({ onSelect }: { onSelect: () => void }) {
+  return (
+    <GlassButton onClick={onSelect} className="col-span-2 flex items-center gap-[18px] px-[19px] py-5 text-left">
+      <span aria-hidden className="flex h-[54px] w-9 shrink-0 items-end justify-center rounded-md border border-cream/50 bg-cream/15 p-1">
+        <span className="h-[34px] w-full rounded-[3px] border border-cream/40" />
+      </span>
+      <span className="flex flex-col gap-2">
+        <span className="text-[26px] leading-none text-cream">Postcard</span>
+        <span className="text-sm leading-none text-sand">4 x 6 in · print PDF</span>
+      </span>
+    </GlassButton>
+  )
+}

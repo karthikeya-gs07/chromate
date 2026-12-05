@@ -1,4 +1,4 @@
-import FormatCard from '../components/FormatCard'
+import FormatCard, { PostcardCard } from '../components/FormatCard'
 import PlusGrid from '../components/PlusGrid'
 import BufferButton from '../components/BufferButton'
 import type { Format } from '../lib/formats'
@@ -7,10 +7,11 @@ import { postTimingMessage } from '../lib/postTiming'
 
 type Props = {
   onSelectFormat: (format: Format) => void
+  onSelectPostcard: () => void
 }
 
 // Figma: Landing (node 1:2)
-export default function Landing({ onSelectFormat }: Props) {
+export default function Landing({ onSelectFormat, onSelectPostcard }: Props) {
   const now = useClock()
   // e.g. "9:41 PM", shown on one line where the Chro/mate title used to be.
   const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(now)
@@ -38,6 +39,7 @@ export default function Landing({ onSelectFormat }: Props) {
       </header>
 
       <div className="relative mt-auto grid grid-cols-2 gap-3 pt-10">
+        <PostcardCard onSelect={onSelectPostcard} />
         <FormatCard label="Story" size="1080 x 1920" previewHeight={64} onSelect={() => onSelectFormat('story')} />
         <FormatCard label="Post" size="1080 x 1350" previewHeight={45} onSelect={() => onSelectFormat('post')} />
       </div>

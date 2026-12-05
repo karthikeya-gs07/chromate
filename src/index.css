@@ -2,6 +2,9 @@
 
 /* Google Sans (OFL, Google Fonts), latin subset, variable 400–700. Self-hosted. */
 @font-face { font-family: 'Google Sans'; src: url('/fonts/GoogleSans-latin.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+/* Nohemi: postcard text only (loaded when the postcard editor opens). */
+@font-face { font-family: 'Nohemi'; src: url('/fonts/Nohemi-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Nohemi'; src: url('/fonts/Nohemi-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
 /* Design tokens — replace with Figma variables once available */
 @theme {

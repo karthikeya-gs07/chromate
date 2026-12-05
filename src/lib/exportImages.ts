@@ -65,6 +65,12 @@ export async function exportAll(photos: Photo[], format: Format): Promise<boolea
     files.push(new File([blob], `chromate-${format}-${String(i + 1).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }))
   }
 
+  return shareOrDownload(files)
+}
+
+// Share sheet on phones (iOS: Save Images / Save to Files), else plain file downloads.
+// Returns false if the user cancelled the share sheet.
+export async function shareOrDownload(files: File[]): Promise<boolean> {
   if (navigator.canShare?.({ files })) {
     try {
       await navigator.share({ files })

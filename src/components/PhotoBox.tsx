@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Crop, Photo } from '../lib/formats'
 import type { Rect } from '../lib/templates'
 import { clampCrop, coverScale, MAX_ZOOM, zoomAround } from '../lib/crop'
 
 type Props = {
   box: Rect
-  photo: Photo
+  photo: Pick<Photo, 'file' | 'url' | 'width' | 'height'>
   crop: Crop
   label: string
   // Drag/pinch enabled.
@@ -16,10 +16,12 @@ type Props = {
   onReset?: () => void
   // Shown instead of the image while no photo is picked.
   empty?: ReactNode
+  // Draws the image some other way (e.g. a black-and-white canvas), given the positioning style.
+  renderImage?: (style: CSSProperties) => ReactNode
 }
 
 // One gray box of a template, in template pixels: shows the photo and handles drag, pinch and double-tap.
-export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = MAX_ZOOM, onCropChange, onReset, empty }: Props) {
+export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = MAX_ZOOM, onCropChange, onReset, empty, renderImage }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   // Tap tracking for double-tap reset: where the current touch started, and the last tap.
   const tapStart = useRef<{ x: number; y: number; multi: boolean } | null>(null)
@@ -30,6 +32,12 @@ export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = M
   useLayoutEffect(() => {
     cropRef.current = crop
   })
+
+  const imageStyle: CSSProperties = {
+    width: photo.width,
+    height: photo.height,
+    transform: `translate(${crop.ox}px, ${crop.oy}px) scale(${s})`,
+  }
 
   function update(next: Crop) {
     cropRef.current = next
@@ -102,17 +110,15 @@ export default function PhotoBox({ box, photo, crop, label, movable, maxZoom = M
     >
       {photo.file === null ? (
         empty
+      ) : renderImage ? (
+        renderImage(imageStyle)
       ) : (
         <img
           src={photo.url}
           alt={label}
           draggable={false}
           className="absolute top-0 left-0 max-w-none origin-top-left select-none"
-          style={{
-            width: photo.width,
-            height: photo.height,
-            transform: `translate(${crop.ox}px, ${crop.oy}px) scale(${s})`,
-          }}
+          style={imageStyle}
         />
       )}
     </div>

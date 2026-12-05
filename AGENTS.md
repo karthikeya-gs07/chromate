@@ -11,8 +11,9 @@ Also read before any work:
 A personal tool for Karthikeya to make Instagram stories from their own photos.
 
 **Flow:** Landing → Story → **Templates** → the template's editor → **Buffer** → Download all
+**Postcard flow:** Landing → Postcard → postcard editor → Download PDF
 
-1. **Landing:** choose Story (1080×1920) or Post. Post is on hold and shows a "Posts are coming soon" message.
+1. **Landing:** a full-width Postcard card on top, then Story (1080×1920) or Post. Post is on hold and shows a "Posts are coming soon" message.
 2. **Templates page:** the story templates, listed in `STORY_TEMPLATES` in `src/lib/templates.ts`. Plain previews with just the name.
    - **Polaroid** (Figma node 1:9542): one photo and text below it.
    - **Focus** (Figma file bqGw6NCdpGJz9h6xe5MK29, node 14:2): full-width photo at the bottom, and the same photo 1.5× closer in the top box. Moving the bottom moves both; dragging or pinching the top fine-tunes only the top. Double-tap the top to make it follow the bottom again. The double text layout isn't in Figma: two columns lined up with the top box.
@@ -22,10 +23,16 @@ A personal tool for Karthikeya to make Instagram stories from their own photos.
    - Tap a story to re-open it ("Update buffer"). Tap ✕ to delete it.
    - **Download all** downloads every story at once, then empties the buffer. **Empty** clears it after a confirm.
    - It's stored in the app's private IndexedDB, only for the session. It's never sent anywhere, survives iOS killing the app in the background, and expires after 12h.
-4. **Coming later:** templates with several photo boxes (gray boxes = photo slots). The user gives the specs for each template.
+4. **Postcard** (Figma node 42:18522), for print. Code: `src/lib/postcard.ts`, `src/screens/PostcardEditor.tsx`, `src/lib/exportPostcard.ts`.
+   - Portrait 4×6 in at 300 DPI, plus 2.5 mm bleed on every side. Background #F2F1D8. Landscape comes later.
+   - Two photos: the background is always turned black and white (Adjust: exposure, shadows, highlights; B&W only), with the colour photo on top. Drag, pinch and double-tap both.
+   - Text is always Nohemi (`public/fonts/Nohemi-Medium/Bold`). Title is white and bold, can be dragged anywhere, with size and left/centre/right. Place chip (pin + white text) sits bottom-left or bottom-right of the background. Year is left-aligned on the left, city is uppercase and right-aligned on the right.
+   - Icon: the Iconoir wave by default. Paste an Iconoir SVG link (e.g. jsDelivr or raw GitHub) or the SVG code, and it's recoloured white. It's kept for the session.
+   - One postcard at a time, no buffer. **Download PDF** gives one page with Trim and Bleed boxes, RGB, made by our own PDF writer (`src/lib/pdf.ts`, no library).
+5. **Coming later:** templates with several photo boxes (gray boxes = photo slots). The user gives the specs for each template.
 
 **Rules:**
-- **Font:** Google Sans, self-hosted (`public/fonts/GoogleSans-latin.woff2`), for the app and the story text.
+- **Font:** Google Sans, self-hosted (`public/fonts/GoogleSans-latin.woff2`), for the app and the story text. Postcards use Nohemi.
 - **Wording:** always "Download", never "Save".
 - **No server:** no accounts, no backend. Everything runs on the phone, and only the buffer is kept temporarily, in the app's IndexedDB.
 - **Leave warning:** warn before you leave or refresh if there's work that hasn't been downloaded.
@@ -85,5 +92,7 @@ When the user describes a feature that needs an extra library or model, list wha
 - [x] Templates page, single-photo editor and buffer side panel (branch `templates-and-buffer`)
 - [x] Double layout from Figma, node 1:9537
 - [x] Close-up template from Figma, node 14:2 (branch `closeup-template`)
+- [x] Postcard (portrait, print PDF) from Figma, node 42:18522 (branch `postcard`)
+- [ ] Postcard, landscape
 
 Dev server: `npx vite --port 5173 --host`
