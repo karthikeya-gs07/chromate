@@ -105,7 +105,8 @@ export default function PostcardView({
           <button
             type="button"
             onClick={isBack ? onPickBack : onPickFront}
-            className={`flex size-full cursor-pointer flex-col items-center gap-8 text-white ${isBack ? 'justify-start pt-[90px]' : 'justify-center bg-black/20'}`}
+            aria-label={isBack ? 'Add the background' : undefined}
+            className={`flex size-full cursor-pointer flex-col items-center justify-center gap-8 text-white ${isBack ? '' : 'bg-black/20'}`}
           >
             {!isBack && (
               <svg width="120" height="120" viewBox="0 0 106 106" fill="none" aria-hidden>
@@ -113,7 +114,7 @@ export default function PostcardView({
                 <circle cx="53" cy="53" r="44.1667" stroke="currentColor" strokeWidth="2" />
               </svg>
             )}
-            <span className="text-[48px] leading-none">{isBack ? 'Tap to add the background' : 'Tap to add a photo'}</span>
+            {!isBack && <span className="text-[48px] leading-none">Tap to add a photo</span>}
           </button>
         }
       />
