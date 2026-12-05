@@ -3,19 +3,25 @@ import PlusGrid from '../components/PlusGrid'
 import GlassButton from '../components/GlassButton'
 import PostcardView, { type PostcardField } from '../components/PostcardView'
 import useApp from '../hooks/useApp'
-import { AdjustIcon, AlignIcon, BackgroundIcon, CornerIcon, PhotoIcon, StickerIcon } from '../components/icons'
+import { AdjustIcon, AlignIcon, BackgroundIcon, CornerIcon, OrientationIcon, PhotoIcon, StickerIcon } from '../components/icons'
 import useLeaveWarning from '../hooks/useLeaveWarning'
 import useVisualViewport from '../hooks/useVisualViewport'
 import backIcon from '../assets/back.svg'
 import downloadIcon from '../assets/download.svg'
-import defaultIcon from '../assets/postcard-icon.svg'
+import portraitIcon from '../assets/postcard-icon.svg'
+import landscapeIcon from '../assets/postcard-icon-landscape.svg'
 import { pickImages } from '../lib/pickImages'
 import { readImage } from '../lib/photos'
 import { loadIcon } from '../lib/svgIcon'
 import {
   anchorFor,
-  CARD,
   clampTitle,
+  defaultTitle,
+  FRONT_SCALE_MIN,
+  frontScaleMax,
+  layoutOf,
+  LAYOUTS,
+  type Orientation,
   CORNERS,
   emptyPostcard,
   mediumFont,
@@ -30,7 +36,10 @@ import {
 } from '../lib/postcard'
 
 type Props = { onBack: () => void }
-type Panel = 'tools' | 'adjust' | 'icon'
+type Panel = 'tools' | 'adjust' | 'icon' | 'photo'
+
+// Figma's icon for each layout, until a custom one is set.
+const DEFAULT_ICON: Record<Orientation, string> = { portrait: portraitIcon, landscape: landscapeIcon }
 
 // Custom icon stays for the rest of the session, so a series of postcards can share it.
 let sessionIcon: string | null = null
@@ -85,7 +94,7 @@ function Tool({ label, aria, icon, onClick, disabled }: { label: string; aria: s
   )
 }
 
-function Slider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+function Slider({ label, value, min, max, unit = '', onChange }: { label: string; value: number; min: number; max: number; unit?: string; onChange: (v: number) => void }) {
   return (
     <label className="flex items-center gap-3">
       <span className="w-22 shrink-0 text-sm text-sand">{label}</span>
@@ -97,7 +106,7 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
         onChange={(e) => onChange(Number(e.target.value))}
         className="h-11 min-w-0 flex-1 cursor-pointer accent-cream"
       />
-      <span className="w-9 shrink-0 text-right text-sm text-cream tabular-nums">{Math.round(value)}</span>
+      <span className="w-9 shrink-0 text-right text-sm text-cream tabular-nums">{Math.round(value)}{unit}</span>
     </label>
   )
 }
@@ -106,7 +115,9 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
 export default function PostcardEditor({ onBack }: Props) {
   const { showToast } = useApp()
   const [card, setCard] = useState<Postcard>(emptyPostcard)
-  const [iconSrc, setIconSrc] = useState(sessionIcon ?? defaultIcon)
+  const [customIcon, setCustomIcon] = useState(sessionIcon)
+  const iconSrc = customIcon ?? DEFAULT_ICON[card.orientation]
+  const l = layoutOf(card)
   const [panel, setPanel] = useState<Panel>('tools')
   const [active, setActive] = useState<PostcardField | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -155,14 +166,28 @@ export default function PostcardEditor({ onBack }: Props) {
   function setTitle(next: Partial<Postcard['title']>) {
     update((c) => {
       const t = { ...c.title, ...next }
-      const box = titleBox(t, t.text || 'Title')
-      return { title: clampTitle(t, box.w, box.h) }
+      return { title: clampTitle(layoutOf(c), t) }
     })
   }
 
   function setAlign(align: TextAlign) {
-    const box = titleBox(card.title, card.title.text || 'Title')
+    const box = titleBox(l, card.title, card.title.text || 'Title')
     setTitle({ align, x: anchorFor(align, box.left, box.w) })
+  }
+
+  // Same photos and text in the other layout; positions go back to that layout's defaults.
+  function setOrientation(orientation: Orientation) {
+    if (orientation === card.orientation) return
+    update((c) => {
+      const title = defaultTitle(orientation)
+      return {
+        orientation,
+        title: { ...title, text: c.title.text },
+        back: c.back && { ...c.back, crop: null },
+        front: c.front && { ...c.front, crop: null },
+        frontScale: Math.min(c.frontScale, frontScaleMax(LAYOUTS[orientation])),
+      }
+    })
   }
 
   async function applyIcon() {
@@ -171,7 +196,7 @@ export default function PostcardEditor({ onBack }: Props) {
     try {
       const src = await loadIcon(iconInput)
       sessionIcon = src
-      setIconSrc(src)
+      setCustomIcon(src)
       setDirty(true)
       setIconInput('')
       setPanel('tools')
@@ -211,7 +236,7 @@ export default function PostcardEditor({ onBack }: Props) {
     ro.observe(stageRef.current!)
     return () => ro.disconnect()
   }, [])
-  const cardWidth = Math.floor(Math.min(stage.w, (stage.h * CARD.w) / CARD.h))
+  const cardWidth = Math.floor(Math.min(stage.w, (stage.h * l.card.w) / l.card.h))
 
   const done = (
     <button
@@ -276,8 +301,8 @@ export default function PostcardEditor({ onBack }: Props) {
           label="Place position"
           value={card.place.side}
           options={[
-            { value: 'left', label: 'Bottom left' },
-            { value: 'right', label: 'Bottom right' },
+            { value: 'left', label: 'Place bottom left', icon: <CornerIcon corner="bottom-left" /> },
+            { value: 'right', label: 'Place bottom right', icon: <CornerIcon corner="bottom-right" /> },
           ]}
           onChange={(side) => update((c) => ({ place: { ...c.place, side } }))}
         />
@@ -328,6 +353,32 @@ export default function PostcardEditor({ onBack }: Props) {
         ))}
       </>
     )
+  } else if (panel === 'photo') {
+    const max = frontScaleMax(l)
+    controls = (
+      <>
+        <div className="flex items-center justify-between">
+          <span className="text-base text-cream">Photo</span>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => pick('front')} className={pill}>
+              Change photo
+            </button>
+            {done}
+          </div>
+        </div>
+        <Slider
+          label="Size"
+          value={card.frontScale * 100}
+          min={FRONT_SCALE_MIN * 100}
+          max={Math.floor(max * 100)}
+          unit="%"
+          onChange={(v) => update({ frontScale: Math.min(v / 100, max) })}
+        />
+        <button type="button" onClick={() => update({ frontScale: 1 })} disabled={card.frontScale === 1} className={pill}>
+          Original size
+        </button>
+      </>
+    )
   } else if (panel === 'icon') {
     controls = (
       <>
@@ -362,10 +413,10 @@ export default function PostcardEditor({ onBack }: Props) {
           </button>
           <button
             type="button"
-            disabled={iconSrc === defaultIcon}
+            disabled={customIcon === null}
             onClick={() => {
               sessionIcon = null
-              setIconSrc(defaultIcon)
+              setCustomIcon(null)
               setDirty(true)
             }}
             className={pill}
@@ -380,7 +431,7 @@ export default function PostcardEditor({ onBack }: Props) {
       <>
         <div className="grid grid-cols-4 gap-1.5">
           <Tool label="Background" aria="Change background photo" icon={<BackgroundIcon />} onClick={() => pick('back')} />
-          <Tool label="Photo" aria="Change photo" icon={<PhotoIcon />} onClick={() => pick('front')} />
+          <Tool label="Photo" aria="Photo: change or resize" icon={<PhotoIcon />} onClick={() => (card.front ? setPanel('photo') : pick('front'))} />
           <Tool label="Adjust BG" aria="Adjust background" icon={<AdjustIcon />} onClick={() => setPanel('adjust')} disabled={!card.back} />
           <Tool label="Icon" aria="Icon" icon={<StickerIcon />} onClick={() => setPanel('icon')} />
         </div>
@@ -405,13 +456,23 @@ export default function PostcardEditor({ onBack }: Props) {
             <img src={backIcon} alt="" width={24} height={24} />
             <span className="text-xl leading-[0.85] text-cream">Back</span>
           </button>
-          <span className="text-sm text-sand">Postcard · 4 x 6 in</span>
+          <div className="w-[104px]">
+            <Segmented
+              label="Orientation"
+              value={card.orientation}
+              options={[
+                { value: 'portrait', label: 'Portrait, 4 x 6 in', icon: <OrientationIcon orientation="portrait" /> },
+                { value: 'landscape', label: 'Landscape, 6 x 4 in', icon: <OrientationIcon orientation="landscape" /> },
+              ]}
+              onChange={setOrientation}
+            />
+          </div>
         </header>
       )}
 
       <div
         ref={stageRef}
-        className={`relative flex min-h-0 flex-1 justify-center px-6 pb-4 ${typing ? 'pt-[calc(env(safe-area-inset-top)+12px)]' : 'pt-5'}`}
+        className={`relative flex min-h-0 flex-1 justify-center px-4 pb-4 ${typing ? 'pt-[calc(env(safe-area-inset-top)+12px)]' : 'pt-5'}`}
       >
         {/* Photos and text: tap a gray box to add a photo, tap text to type, drag the title to move it */}
         <div className="self-center" style={{ width: cardWidth }}>

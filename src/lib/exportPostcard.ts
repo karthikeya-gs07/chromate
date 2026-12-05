@@ -4,31 +4,30 @@ import { buildPdf } from './pdf'
 import { shareOrDownload } from './exportImages'
 import {
   applyTone,
-  BACK,
   BLEED_MM,
-  CARD,
   CHIP,
+  chipBox,
   DPI,
   FOOTER,
-  FRONT,
-  ICON,
+  frontBox,
   iconPosition,
+  layoutOf,
   mediumFont,
   PAPER,
-  TITLE_LINE_HEIGHT,
+  scaledFront,
   titleBox,
   titleFont,
   titleLines,
-  TRIM_IN,
   type CardImage,
+  type Layout,
   type Postcard,
 } from './postcard'
 import pinIcon from '../assets/postcard-pin.svg'
 
 const MM_PER_IN = 25.4
-const PAGE_IN = { w: TRIM_IN.w + (2 * BLEED_MM) / MM_PER_IN, h: TRIM_IN.h + (2 * BLEED_MM) / MM_PER_IN }
-// Output pixels per card pixel (300 DPI).
-const K = (TRIM_IN.w * DPI) / CARD.w
+const pageIn = (l: Layout) => ({ w: l.trimIn.w + (2 * BLEED_MM) / MM_PER_IN, h: l.trimIn.h + (2 * BLEED_MM) / MM_PER_IN })
+// Output pixels per card pixel (300 DPI); same for both layouts.
+const K = (4 * DPI) / 1247
 
 function loadImage(src: string) {
   const img = new Image()
@@ -92,8 +91,10 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
   const [icon, pin] = await Promise.all([loadImage(iconSrc), loadImage(pinIcon)])
 
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(PAGE_IN.w * DPI)
-  canvas.height = Math.round(PAGE_IN.h * DPI)
+  const l = layoutOf(card)
+  const page = pageIn(l)
+  canvas.width = Math.round(page.w * DPI)
+  canvas.height = Math.round(page.h * DPI)
   const ctx = canvas.getContext('2d')!
   ctx.imageSmoothingQuality = 'high'
   ctx.fillStyle = PAPER
@@ -103,10 +104,12 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
   ctx.translate(bleedPx, bleedPx)
   ctx.scale(K, K)
 
-  if (card.back) await drawPhoto(ctx, card.back, BACK, { tone: card.tone, colour: card.backColour })
-  if (card.front) await drawPhoto(ctx, card.front, FRONT)
-  const iconAt = iconPosition(card.iconCorner)
-  ctx.drawImage(icon, iconAt.x, iconAt.y, ICON.size, ICON.size)
+  const front = frontBox(l, card.frontScale)
+  const frontImage = scaledFront(card)
+  if (card.back) await drawPhoto(ctx, card.back, l.back, { tone: card.tone, colour: card.backColour })
+  if (frontImage) await drawPhoto(ctx, frontImage, front)
+  const iconAt = iconPosition(l, card.iconCorner, front)
+  ctx.drawImage(icon, iconAt.x, iconAt.y, l.iconSize, l.iconSize)
 
   ctx.fillStyle = '#FFFFFF'
   // Location chip
@@ -114,8 +117,9 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
   if (place) {
     ctx.font = mediumFont(CHIP.fontSize)
     const w = CHIP.icon + CHIP.gap + ctx.measureText(place).width
-    const left = card.place.side === 'left' ? BACK.x + CHIP.inset : BACK.x + BACK.w - CHIP.inset - w
-    const top = BACK.y + BACK.h - CHIP.inset - CHIP.lineHeight
+    const box = chipBox(l, front)
+    const left = card.place.side === 'left' ? box.x + l.chipInset : box.x + box.w - l.chipInset - w
+    const top = box.y + box.h - l.chipInset - CHIP.lineHeight
     ctx.drawImage(pin, left, top + (CHIP.lineHeight - CHIP.icon) / 2, CHIP.icon, CHIP.icon)
     ctx.textAlign = 'left'
     ctx.fillText(place, left + CHIP.icon + CHIP.gap, baseline(ctx, top, CHIP.lineHeight))
@@ -125,8 +129,8 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
   if (card.title.text.trim()) {
     const { size, align } = card.title
     ctx.font = titleFont(size)
-    const box = titleBox(card.title)
-    const lh = size * TITLE_LINE_HEIGHT
+    const box = titleBox(l, card.title)
+    const lh = size * l.title.lineHeight
     ctx.textAlign = align
     const x = align === 'left' ? box.left : align === 'center' ? box.left + box.w / 2 : box.left + box.w
     titleLines(card.title.text).forEach((line, i) => ctx.fillText(line, x, baseline(ctx, box.top + i * lh, lh)))
@@ -136,9 +140,9 @@ async function renderPostcard(card: Postcard, iconSrc: string): Promise<{ blob: 
   ctx.font = mediumFont(FOOTER.fontSize)
   ctx.fillStyle = FOOTER.color
   ctx.globalAlpha = FOOTER.opacity
-  const y = baseline(ctx, FOOTER.y, FOOTER.height)
-  if (card.year.trim()) trackedText(ctx, card.year.trim(), FOOTER.yearX, y, FOOTER.tracking, 'left')
-  if (card.location.trim()) trackedText(ctx, card.location.trim().toUpperCase(), FOOTER.locationRight, y, FOOTER.tracking, 'right')
+  const y = baseline(ctx, l.footer.y, FOOTER.height)
+  if (card.year.trim()) trackedText(ctx, card.year.trim(), l.footer.yearX, y, FOOTER.tracking, 'left')
+  if (card.location.trim()) trackedText(ctx, card.location.trim().toUpperCase(), l.footer.locationRight, y, FOOTER.tracking, 'right')
   ctx.globalAlpha = 1
 
   const blob = await new Promise<Blob>((resolve, reject) =>
@@ -156,7 +160,7 @@ const slug = (s: string) =>
     .replace(/[\s_]+/g, '-')
     .slice(0, 40)
 
-// Renders the postcard and hands over a print-ready PDF (4×6 in + 2.5 mm bleed, 300 DPI).
+// Renders the postcard and hands over a print-ready PDF (4×6 or 6×4 in + 2.5 mm bleed, 300 DPI).
 export async function exportPostcard(card: Postcard, iconSrc: string): Promise<boolean> {
   const { blob, width, height } = await renderPostcard(card, iconSrc)
   const pdf = buildPdf([
@@ -164,8 +168,8 @@ export async function exportPostcard(card: Postcard, iconSrc: string): Promise<b
       jpeg: new Uint8Array(await blob.arrayBuffer()),
       width,
       height,
-      pageW: PAGE_IN.w * 72,
-      pageH: PAGE_IN.h * 72,
+      pageW: pageIn(layoutOf(card)).w * 72,
+      pageH: pageIn(layoutOf(card)).h * 72,
       bleed: (BLEED_MM / MM_PER_IN) * 72,
     },
   ])

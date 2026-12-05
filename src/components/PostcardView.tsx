@@ -5,21 +5,21 @@ import type { Crop } from '../lib/formats'
 import { resolveCrop } from '../lib/crop'
 import { textWidth } from '../lib/text'
 import {
-  BACK,
-  CARD,
   CHIP,
+  chipBox,
   clampTitle,
   FOOTER,
-  FRONT,
-  ICON,
-  mediumFont,
+  frontBox,
   iconPosition,
+  layoutOf,
+  mediumFont,
   PAPER,
-  TITLE_LINE_HEIGHT,
-  titleBox,
+  scaleCrop,
+  scaledFront,
   type CardImage,
   type Postcard,
 } from '../lib/postcard'
+import type { Rect } from '../lib/templates'
 import pinIcon from '../assets/postcard-pin.svg'
 
 export type PostcardField = 'title' | 'place' | 'year' | 'location'
@@ -55,13 +55,17 @@ export default function PostcardView({
   const wrapRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
   const locked = activeField !== null
+  const l = layoutOf(card)
+  const CARD = l.card
+  const BACK = l.back
+  const front = frontBox(l, card.frontScale)
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
     const ro = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / CARD.w))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [CARD.w])
 
   // Title drag: moves the block; a tap (no movement) opens it for typing.
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean; start: Postcard['title'] } | null>(null)
@@ -81,8 +85,7 @@ export default function PostcardView({
     const dy = (e.clientY - d.y) / scale
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return
     d.moved = true
-    const box = titleBox(d.start, d.start.text || 'Title')
-    onTitleMove(clampTitle({ ...d.start, x: d.start.x + dx, y: d.start.y + dy }, box.w, box.h))
+    onTitleMove(clampTitle(l, { ...d.start, x: d.start.x + dx, y: d.start.y + dy }))
   }
   function titleUp(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current
@@ -90,7 +93,7 @@ export default function PostcardView({
     if (d && d.id === e.pointerId && !d.moved) onFieldTap('title')
   }
 
-  const photo = (image: CardImage | null, box: typeof BACK, which: 'back' | 'front') => {
+  const photo = (image: CardImage | null, box: Rect, which: 'back' | 'front') => {
     const isBack = which === 'back'
     const label = isBack ? 'Background photo' : 'Photo'
     return (
@@ -103,7 +106,8 @@ export default function PostcardView({
         fill={image ? (isBack ? PAPER : 'transparent') : undefined}
         label={label}
         movable={!locked && image !== null}
-        onCropChange={isBack ? onBackCrop : onFrontCrop}
+        // The colour photo's crop is stored at size 1.
+        onCropChange={isBack ? onBackCrop : (c) => onFrontCrop(scaleCrop(c, 1 / card.frontScale))}
         onReset={() => (isBack ? onBackCrop(null) : onFrontCrop(null))}
         renderImage={isBack && image ? (style) => <ToneCanvas url={image.url} tone={card.tone} colour={card.backColour} label={label} style={style} /> : undefined}
         empty={
@@ -139,9 +143,12 @@ export default function PostcardView({
     </button>
   )
 
-  const chipTop = BACK.y + BACK.h - CHIP.inset - CHIP.lineHeight
+  const chipIn = chipBox(l, front)
+  const inset = l.chipInset
+  const chipTop = chipIn.y + chipIn.h - inset - CHIP.lineHeight
   const placeText = card.place.text.trim()
-  const chipHitW = CHIP.icon + CHIP.gap + textWidth(placeText || 'Place', mediumFont(CHIP.fontSize)) + CHIP.inset * 2
+  const chipHitW = CHIP.icon + CHIP.gap + textWidth(placeText || 'Place', mediumFont(CHIP.fontSize)) + inset * 2
+  const icon = iconPosition(l, card.iconCorner, front)
 
   return (
     <div ref={wrapRef} className="relative w-full overflow-hidden" style={{ aspectRatio: `${CARD.w} / ${CARD.h}` }}>
@@ -151,13 +158,13 @@ export default function PostcardView({
           style={{ width: CARD.w, height: CARD.h, background: PAPER, transform: `scale(${scale})` }}
         >
           {photo(card.back, BACK, 'back')}
-          {photo(card.front, FRONT, 'front')}
+          {photo(scaledFront(card), front, 'front')}
 
           <img
             src={iconSrc}
             alt=""
             className="pointer-events-none absolute"
-            style={{ left: iconPosition(card.iconCorner).x, top: iconPosition(card.iconCorner).y, width: ICON.size, height: ICON.size }}
+            style={{ left: icon.x, top: icon.y, width: l.iconSize, height: l.iconSize }}
           />
 
           {/* Location chip */}
@@ -171,21 +178,21 @@ export default function PostcardView({
               lineHeight: `${CHIP.lineHeight}px`,
               fontWeight: 500,
               ...(card.place.side === 'left'
-                ? { left: BACK.x + CHIP.inset }
-                : { right: CARD.w - (BACK.x + BACK.w - CHIP.inset) }),
+                ? { left: chipIn.x + inset }
+                : { right: CARD.w - (chipIn.x + chipIn.w - inset) }),
               opacity: placeText ? 1 : 0.5,
             }}
           >
             <img src={pinIcon} alt="" width={CHIP.icon} height={CHIP.icon} />
             {placeText || 'Place'}
           </div>
-          {card.back &&
+          {(l.chipIn === 'front' ? card.front : card.back) &&
             hit('place', {
               // Just around the chip, so the rest of the photo can still be dragged.
               top: chipTop - 30,
-              height: CHIP.lineHeight + 30 + CHIP.inset,
+              height: CHIP.lineHeight + 30 + inset,
               width: chipHitW,
-              ...(card.place.side === 'left' ? { left: BACK.x } : { left: BACK.x + BACK.w - chipHitW }),
+              ...(card.place.side === 'left' ? { left: chipIn.x } : { left: chipIn.x + chipIn.w - chipHitW }),
             })}
 
           {/* Year and city */}
@@ -197,7 +204,7 @@ export default function PostcardView({
                 key={field}
                 className={`pointer-events-none absolute whitespace-pre ${left ? '' : 'uppercase'} ${activeField === field ? outline : ''}`}
                 style={{
-                  top: FOOTER.y,
+                  top: l.footer.y,
                   height: FOOTER.height,
                   lineHeight: `${FOOTER.height}px`,
                   fontSize: FOOTER.fontSize,
@@ -205,7 +212,7 @@ export default function PostcardView({
                   letterSpacing: FOOTER.tracking,
                   color: FOOTER.color,
                   opacity: value ? FOOTER.opacity : 0.45,
-                  ...(left ? { left: FOOTER.yearX } : { right: CARD.w - FOOTER.locationRight }),
+                  ...(left ? { left: l.footer.yearX } : { right: CARD.w - l.footer.locationRight }),
                 }}
               >
                 {value || (left ? 'Year' : 'City, Country')}
@@ -235,7 +242,7 @@ export default function PostcardView({
                   : { left: title.x, transform: 'translateX(-50%)' }),
               textAlign: title.align,
               fontSize: title.size,
-              lineHeight: TITLE_LINE_HEIGHT,
+              lineHeight: l.title.lineHeight,
               fontWeight: 700,
               opacity: hasTitle ? 1 : 0.5,
               touchAction: 'none',

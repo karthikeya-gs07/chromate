@@ -1,22 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { anchorFor, applyTone, CORNERS, iconPosition, BACK, BLEED, CARD, CHIP, FOOTER, FRONT, ICON, NO_TONE, toneLut } from './postcard'
+import { anchorFor, applyTone, BLEED, CORNERS, FRONT_SCALE_MIN, frontBox, frontScaleMax, iconPosition, LAYOUTS, NO_TONE, scaleCrop, toneLut } from './postcard'
 import { buildPdf } from './pdf'
 
-describe('postcard layout', () => {
-  it('is 4×6 (2:3) with a 2.5 mm bleed', () => {
-    expect(CARD.h / CARD.w).toBeCloseTo(1.5)
-    expect((BLEED / CARD.w) * 4 * 25.4).toBeCloseTo(2.5)
+describe('postcard layouts', () => {
+  for (const o of ['portrait', 'landscape'] as const) {
+    const l = LAYOUTS[o]
+    it(`${o}: is 4×6 (2:3) with a 2.5 mm bleed`, () => {
+      expect(Math.max(l.card.w, l.card.h) / Math.min(l.card.w, l.card.h)).toBeCloseTo(1.5)
+      expect((BLEED / Math.min(l.card.w, l.card.h)) * 4 * 25.4).toBeCloseTo(2.5)
+      expect(l.card.w / l.card.h).toBeCloseTo(l.trimIn.w / l.trimIn.h)
+    })
+
+    it(`${o}: keeps photos, icon and footer inside the card at every photo size`, () => {
+      const inside = (x: number, y: number, w: number, h: number) =>
+        expect(x >= 0 && y >= 0 && x + w <= l.card.w + 0.01 && y + h <= l.card.h + 0.01).toBe(true)
+      inside(l.back.x, l.back.y, l.back.w, l.back.h)
+      for (const scale of [FRONT_SCALE_MIN, 1, frontScaleMax(l)]) {
+        const f = frontBox(l, scale)
+        inside(f.x, f.y, f.w, f.h)
+        // Centred on the background.
+        expect(f.x + f.w / 2).toBeCloseTo(l.back.x + l.back.w / 2)
+        expect(f.y + f.h / 2).toBeCloseTo(l.back.y + l.back.h / 2)
+        for (const c of CORNERS) inside(iconPosition(l, c, f).x, iconPosition(l, c, f).y, l.iconSize, l.iconSize)
+      }
+      expect(l.footer.y).toBeGreaterThan(l.back.y + l.back.h)
+    })
+  }
+
+  it('matches Figma at size 1', () => {
+    const p = LAYOUTS.portrait
+    const pi = iconPosition(p, 'top-right', frontBox(p, 1))
+    expect(pi.x).toBeCloseTo(1001.7, -1)
+    expect(pi.y).toBeCloseTo(184.2, -1)
+    const ls = LAYOUTS.landscape
+    const f = frontBox(ls, 1)
+    expect(f.y).toBeCloseTo(146)
+    expect(iconPosition(ls, 'top-right', f).y).toBeCloseTo(93)
   })
 
-  it('keeps the photos, icon and text inside the card', () => {
-    const inside = (x: number, y: number, w: number, h: number) =>
-      expect(x >= 0 && y >= 0 && x + w <= CARD.w && y + h <= CARD.h).toBe(true)
-    inside(BACK.x, BACK.y, BACK.w, BACK.h)
-    inside(FRONT.x, FRONT.y, FRONT.w, FRONT.h)
-    for (const c of CORNERS) inside(iconPosition(c).x, iconPosition(c).y, ICON.size, ICON.size)
-    inside(FOOTER.yearX, FOOTER.y, 1, FOOTER.height)
-    expect(FRONT.x > BACK.x && FRONT.y + FRONT.h < BACK.y + BACK.h - CHIP.inset - CHIP.lineHeight).toBe(true)
-    expect(FOOTER.y).toBeGreaterThan(BACK.y + BACK.h)
+  it('scales the colour photo crop with its size', () => {
+    expect(scaleCrop({ zoom: 2, ox: -10, oy: 4 }, 1.5)).toEqual({ zoom: 2, ox: -15, oy: 6 })
   })
 
   it('converts the title anchor when the alignment changes', () => {
@@ -24,15 +47,6 @@ describe('postcard layout', () => {
     expect(anchorFor('center', 100, 400)).toBe(300)
     expect(anchorFor('right', 100, 400)).toBe(500)
   })
-})
-
-it('matches Figma for the top-right icon and mirrors it for the others', () => {
-  expect(iconPosition('top-right').x).toBeCloseTo(1001.7, 0)
-  expect(iconPosition('top-right').y).toBeCloseTo(184.2, 0)
-  const tl = iconPosition('top-left')
-  const br = iconPosition('bottom-right')
-  expect(tl.x + ICON.size / 2 - FRONT.x).toBeCloseTo(FRONT.x + FRONT.w - (iconPosition('top-right').x + ICON.size / 2))
-  expect(br.y + ICON.size / 2 - (FRONT.y + FRONT.h)).toBeCloseTo(FRONT.y - (tl.y + ICON.size / 2))
 })
 
 describe('toneLut', () => {

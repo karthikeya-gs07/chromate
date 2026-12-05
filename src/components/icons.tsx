@@ -102,3 +102,11 @@ export function StickerIcon({ size = 20 }: IconProps) {
     </svg>
   )
 }
+
+export function OrientationIcon({ orientation, size = 20 }: IconProps & { orientation: 'portrait' | 'landscape' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      {orientation === 'portrait' ? <rect x="7" y="3" width="10" height="18" rx="1.5" {...line} /> : <rect x="3" y="7" width="18" height="10" rx="1.5" {...line} />}
+    </svg>
+  )
+}

@@ -23,11 +23,12 @@ A personal tool for Karthikeya to make Instagram stories from their own photos.
    - Tap a story to re-open it ("Update buffer"). Tap ✕ to delete it.
    - **Download all** downloads every story at once, then empties the buffer. **Empty** clears it after a confirm.
    - It's stored in the app's private IndexedDB, only for the session. It's never sent anywhere, survives iOS killing the app in the background, and expires after 12h.
-4. **Postcard** (Figma node 42:18522), for print. Code: `src/lib/postcard.ts`, `src/screens/PostcardEditor.tsx`, `src/lib/exportPostcard.ts`.
-   - Portrait 4×6 in at 300 DPI, plus 2.5 mm bleed on every side. Background #F2F1D8. Landscape comes later.
+4. **Postcard** (Figma: portrait node 42:18522, landscape node 44:18557), for print. Layouts live in `LAYOUTS` in `src/lib/postcard.ts`. Code: `src/lib/postcard.ts`, `src/screens/PostcardEditor.tsx`, `src/lib/exportPostcard.ts`.
+   - Portrait 4×6 in or landscape 6×4 in (switch at the top right of the editor), at 300 DPI, plus 2.5 mm bleed on every side. Background #F2F1D8. Switching keeps the photos and text and resets positions.
+   - Colour photo size: Photo → Size slider (40% up to as big as the background allows), always centred on the background. The icon and the landscape place chip follow it.
    - Two photos: the background is black and white by default, with a Black & white / Colour switch in Adjust. Adjust also has exposure, shadows and highlights, which only change the background (in colour they keep the hues). The colour photo sits on top. Both photos move freely (gaps show the paper or the background, as in the PDF), with pinch and double-tap. Drag, pinch and double-tap both.
-   - Text is always Nohemi (`public/fonts/Nohemi-Medium/Bold`). Title is white and bold, can be dragged anywhere, with size and left/centre/right (icons). Place chip (pin + white text) sits bottom-left or bottom-right of the background. Year is left-aligned on the left, city is uppercase and right-aligned on the right.
-   - Icon: the Iconoir wave by default, centred on any of the colour photo's four corners (Icon panel: four corner icons in a row; top right by default). Paste an Iconoir SVG link (e.g. jsDelivr or raw GitHub) or the SVG code, and it's recoloured white. It's kept for the session.
+   - Text is always Nohemi (`public/fonts/Nohemi-Medium/Bold`). Title is white and bold, can be dragged anywhere, with size and left/centre/right (icons). Place chip (pin + white text) sits bottom-left or bottom-right of the background (portrait) or of the colour photo (landscape). Year is left-aligned on the left, city is uppercase and right-aligned on the right.
+   - Icon: Figma's icon for each layout by default (portrait wave, landscape sea-and-sun), centred on any of the colour photo's four corners (Icon panel: four corner icons in a row; top right by default). Paste an Iconoir SVG link (e.g. jsDelivr or raw GitHub) or the SVG code, and it's recoloured white. It's kept for the session.
    - One postcard at a time, no buffer. **Download PDF** gives one page with Trim and Bleed boxes, RGB, made by our own PDF writer (`src/lib/pdf.ts`, no library).
 5. **Coming later:** templates with several photo boxes (gray boxes = photo slots). The user gives the specs for each template.
 
@@ -93,6 +94,6 @@ When the user describes a feature that needs an extra library or model, list wha
 - [x] Double layout from Figma, node 1:9537
 - [x] Close-up template from Figma, node 14:2 (branch `closeup-template`)
 - [x] Postcard (portrait, print PDF) from Figma, node 42:18522 (branch `postcard`)
-- [ ] Postcard, landscape
+- [x] Postcard, landscape, from Figma node 44:18557
 
 Dev server: `npx vite --port 5173 --host`

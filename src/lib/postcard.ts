@@ -2,58 +2,105 @@ import type { Crop } from './formats'
 import type { Rect } from './templates'
 import { textWidth } from './text'
 
-// Portrait postcard (Figma file bqGw6NCdpGJz9h6xe5MK29, node 42:18522).
-// Layout is in Figma pixels: the card is 1247 wide, made exactly 2:3 (4×6 in) tall.
+// Postcards (Figma file bqGw6NCdpGJz9h6xe5MK29): portrait node 42:18522, landscape node 44:18557.
+// Layouts are in Figma pixels (the short side is 1247), made exactly 2:3 (4×6 in).
 // Print: 4×6 in at 300 DPI plus 2.5 mm bleed on every side, exported as PDF.
 
-export const CARD = { w: 1247, h: 1870.5 }
 export const PAPER = '#F2F1D8'
-
-export const TRIM_IN = { w: 4, h: 6 }
 export const DPI = 300
 export const BLEED_MM = 2.5
-// Template px per inch, and the bleed in template px.
-const PX_PER_IN = CARD.w / TRIM_IN.w
+const SHORT_PX = 1247
+const PX_PER_IN = SHORT_PX / 4
+// Bleed in card px.
 export const BLEED = (BLEED_MM / 25.4) * PX_PER_IN
 
-// Black-and-white background, and the colour photo on top of it.
-export const BACK: Rect = { x: 29.3, y: 31, w: 1188.5, h: 1536 }
-export const FRONT: Rect = { x: 193.4, y: 239.3, w: 866.1, h: 1119.4 }
-
-// Iconoir icon, centred on a corner of the colour photo (Figma: top right). Iconoir icons are
-// 24×24, shown 4.5× (stroke 1.5 → 6.75).
-export const ICON = { size: 108.13 }
+export type Orientation = 'portrait' | 'landscape'
 export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 export const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 
-// Icon's top-left in card px. Figma's top-right placement is mirrored for the other corners.
-export function iconPosition(corner: Corner) {
-  const dx = 3.7 // Figma: icon centre sits this far inside the photo's right edge…
-  const dy = 1 // …and this far above its top edge.
-  const right = corner.endsWith('right')
-  const top = corner.startsWith('top')
-  const cx = right ? FRONT.x + FRONT.w - dx : FRONT.x + dx
-  const cy = top ? FRONT.y - dy : FRONT.y + FRONT.h + dy
-  return { x: cx - ICON.size / 2, y: cy - ICON.size / 2 }
+export type Layout = {
+  card: { w: number; h: number }
+  trimIn: { w: number; h: number }
+  // Background photo, and the colour photo on top of it (at size 1, centred on the background).
+  back: Rect
+  front: { w: number; h: number }
+  // Iconoir icon (24×24 shown 4.5×), centred on a corner of the colour photo.
+  iconSize: number
+  // Location chip: inside the background (portrait) or the colour photo (landscape).
+  chipIn: 'back' | 'front'
+  chipInset: number
+  // Year (left) and city (right) under the photos.
+  footer: { y: number; yearX: number; locationRight: number }
+  title: { x: number; y: number; size: number; lineHeight: number }
 }
 
-// Location chip: pin + white text, inside the bottom-left or bottom-right corner of the background.
-export const CHIP = { inset: 32, icon: 26.03, gap: 18.02, fontSize: 30.04, lineHeight: 27 }
+const PORTRAIT_H = SHORT_PX * 1.5
+const LANDSCAPE_W = SHORT_PX * 1.5
 
-// Year (left) and city (right) under the photos.
-export const FOOTER = {
-  y: CARD.h - 59 - 25,
-  height: 25,
-  fontSize: 25.03,
-  tracking: 5.006,
-  color: '#6E6A27',
-  opacity: 0.9,
-  yearX: 78.6,
-  locationRight: 1167.5,
+export const LAYOUTS: Record<Orientation, Layout> = {
+  portrait: {
+    card: { w: SHORT_PX, h: PORTRAIT_H },
+    trimIn: { w: 4, h: 6 },
+    back: { x: 29.3, y: 31, w: 1188.5, h: 1536 },
+    front: { w: 866.1, h: 1119.4 },
+    iconSize: 108.13,
+    chipIn: 'back',
+    chipInset: 32,
+    // Figma's frame is 1847 tall; the extra height goes into the gap above the footer.
+    footer: { y: PORTRAIT_H - 59 - 25, yearX: 78.6, locationRight: 1167.5 },
+    title: { x: 124.6, y: 1262.6, size: 120.15, lineHeight: 0.8 },
+  },
+  landscape: {
+    card: { w: LANDSCAPE_W, h: SHORT_PX },
+    trimIn: { w: 6, h: 4 },
+    // Figma's frame is 1847 wide; the background takes the extra width, margins stay 30.
+    back: { x: 30, y: 30, w: LANDSCAPE_W - 60, h: 961 },
+    front: { w: 1355, h: 729 },
+    iconSize: 106,
+    chipIn: 'front',
+    chipInset: 32,
+    footer: { y: 1111, yearX: 80, locationRight: LANDSCAPE_W - 80 },
+    title: { x: 146, y: 247, size: 90, lineHeight: 0.9 },
+  },
 }
 
-export const TITLE_LINE_HEIGHT = 0.8
-export const TITLE_SIZE = { min: 50, max: 320, initial: 120.15 }
+export const layoutOf = (card: Pick<Postcard, 'orientation'>) => LAYOUTS[card.orientation]
+
+// Colour photo size: 1 = Figma. Largest = as big as the background allows, with the corner
+// icon still fully on the card.
+export const FRONT_SCALE_MIN = 0.4
+export function frontScaleMax(l: Layout) {
+  const cx = l.back.x + l.back.w / 2
+  const cy = l.back.y + l.back.h / 2
+  const r = l.iconSize / 2
+  const w = Math.min(l.back.w, 2 * (Math.min(cx, l.card.w - cx) - r))
+  const h = Math.min(l.back.h, 2 * (Math.min(cy, l.card.h - cy) - r))
+  return Math.min(w / l.front.w, h / l.front.h)
+}
+
+// Colour photo box at a size, always centred on the background.
+export function frontBox(l: Layout, scale: number): Rect {
+  const w = l.front.w * scale
+  const h = l.front.h * scale
+  return { x: l.back.x + (l.back.w - w) / 2, y: l.back.y + (l.back.h - h) / 2, w, h }
+}
+
+// Icon's top-left in card px: centred on the chosen corner of the colour photo.
+export function iconPosition(l: Layout, corner: Corner, front: Rect) {
+  const cx = corner.endsWith('right') ? front.x + front.w : front.x
+  const cy = corner.startsWith('top') ? front.y : front.y + front.h
+  return { x: cx - l.iconSize / 2, y: cy - l.iconSize / 2 }
+}
+
+// Pin + white text, same in both layouts.
+export const CHIP = { icon: 26.03, gap: 18.02, fontSize: 30.04, lineHeight: 27 }
+
+// The box the chip sits in (bottom-left or bottom-right corner).
+export const chipBox = (l: Layout, front: Rect) => (l.chipIn === 'front' ? front : l.back)
+
+export const FOOTER = { height: 25, fontSize: 25.03, tracking: 5.006, color: '#6E6A27', opacity: 0.9 }
+
+export const TITLE_SIZE = { min: 40, max: 320 }
 
 export type TextAlign = 'left' | 'center' | 'right'
 export type Tone = { exposure: number; shadows: number; highlights: number }
@@ -62,8 +109,11 @@ export const NO_TONE: Tone = { exposure: 0, shadows: 0, highlights: 0 }
 export type CardImage = { file: Blob; url: string; width: number; height: number; crop: Crop | null }
 
 export type Postcard = {
+  orientation: Orientation
   back: CardImage | null
+  // Colour photo. Its crop is stored at size 1 and scaled with frontScale.
   front: CardImage | null
+  frontScale: number
   tone: Tone
   // Background in colour instead of black and white (sliders apply either way).
   backColour: boolean
@@ -75,17 +125,30 @@ export type Postcard = {
   location: string
 }
 
-export const emptyPostcard = (): Postcard => ({
+export const defaultTitle = (o: Orientation): Postcard['title'] => {
+  const t = LAYOUTS[o].title
+  return { text: '', size: t.size, align: 'left', x: t.x, y: t.y }
+}
+
+export const emptyPostcard = (orientation: Orientation = 'portrait'): Postcard => ({
+  orientation,
   back: null,
   front: null,
+  frontScale: 1,
   tone: NO_TONE,
   backColour: false,
-  title: { text: '', size: TITLE_SIZE.initial, align: 'left', x: 124.6, y: 1262.6 },
+  title: defaultTitle(orientation),
   place: { text: '', side: 'right' },
   iconCorner: 'top-right',
   year: '',
   location: '',
 })
+
+// Crop at size 1 ↔ crop in the scaled box (the photo scales with the box).
+export const scaleCrop = (c: Crop, k: number): Crop => ({ zoom: c.zoom, ox: c.ox * k, oy: c.oy * k })
+// Colour photo as drawn: crop scaled to the current size.
+export const scaledFront = (card: Postcard): CardImage | null =>
+  card.front && { ...card.front, crop: card.front.crop && scaleCrop(card.front.crop, card.frontScale) }
 
 export const titleFont = (size: number) => `700 ${size}px Nohemi`
 export const mediumFont = (size: number) => `500 ${size}px Nohemi`
@@ -93,10 +156,10 @@ export const mediumFont = (size: number) => `500 ${size}px Nohemi`
 export const titleLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n')
 
 // Title block in card px: left/top/width/height.
-export function titleBox(title: Postcard['title'], text = title.text) {
+export function titleBox(l: Layout, title: Postcard['title'], text = title.text) {
   const lines = titleLines(text)
-  const w = Math.max(...lines.map((l) => textWidth(l, titleFont(title.size))))
-  const h = lines.length * title.size * TITLE_LINE_HEIGHT
+  const w = Math.max(...lines.map((line) => textWidth(line, titleFont(title.size))))
+  const h = lines.length * title.size * l.title.lineHeight
   const left = title.align === 'left' ? title.x : title.align === 'center' ? title.x - w / 2 : title.x - w
   return { left, top: title.y, w, h }
 }
@@ -107,10 +170,11 @@ export function anchorFor(align: TextAlign, left: number, w: number) {
 }
 
 // Keeps the title block inside the card.
-export function clampTitle(title: Postcard['title'], w: number, h: number): Postcard['title'] {
-  const box = titleBox(title)
-  const left = Math.min(Math.max(box.left, 0), Math.max(0, CARD.w - w))
-  const top = Math.min(Math.max(title.y, 0), Math.max(0, CARD.h - h))
+export function clampTitle(l: Layout, title: Postcard['title']): Postcard['title'] {
+  const box = titleBox(l, title, title.text || 'Title')
+  const { w, h } = box
+  const left = Math.min(Math.max(box.left, 0), Math.max(0, l.card.w - w))
+  const top = Math.min(Math.max(title.y, 0), Math.max(0, l.card.h - h))
   return { ...title, x: anchorFor(title.align, left, w), y: top }
 }
 
